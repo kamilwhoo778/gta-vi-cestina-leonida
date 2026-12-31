@@ -223,7 +223,7 @@ Most of these are pointers to a list or a table, and what Leonida changes is in 
 - `/data/leonida-ee/` is its folder. Please write nothing there.
 
 <!-- made by compat_page.py: files -->
-Files there: `clothes.txt`, `colorfilter.txt`, `dismemberment.txt`, `fov.txt`, `fpfovrow.txt`, `freecam.txt`, `gyro.txt`, `gyrorows.txt`, `migrate-retry.txt`, `migrated.txt`, `payload.log`, `radiovol.txt`, `settings.txt`, `starting.txt`, `store.txt`, `told-40fps.txt`, and the folder `radio/`.
+Files there: `cestina.txt`, `clothes.txt`, `colorfilter.txt`, `dismemberment.txt`, `fov.txt`, `fpfovrow.txt`, `freecam.txt`, `gyro.txt`, `gyrorows.txt`, `migrate-retry.txt`, `migrated.txt`, `payload.log`, `radiovol.txt`, `settings.txt`, `starting.txt`, `store.txt`, `told-40fps.txt`, and the folder `radio/`.
 <!-- end -->
 
 <details>
