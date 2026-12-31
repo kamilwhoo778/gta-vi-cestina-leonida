@@ -30,8 +30,8 @@ jobs:
           [ -n "$tag" ] || tag="$(gh api "repos/$UPSTREAM/releases/latest" -q .tag_name)"
           cz="$(gh api "repos/DANOdre/cestiny/releases?per_page=100" -q '[.[] | select(.tag_name | startswith("grand-theft-auto-vi-"))][0].tag_name')"
           gh release download "$cz" -R DANOdre/cestiny -p cestina-data.tar.gz -p cestina-data.txt -D "$RUNNER_TEMP/cz"
-          ver="$(sed -n 's/^verze=//p' "$RUNNER_TEMP/cz/cestina-data.txt")"
-          sha="$(sed -n 's/^sha256=//p' "$RUNNER_TEMP/cz/cestina-data.txt")"
+          ver="$(tr -d '\r' < "$RUNNER_TEMP/cz/cestina-data.txt" | sed -n 's/^verze=//p')"
+          sha="$(tr -d '\r' < "$RUNNER_TEMP/cz/cestina-data.txt" | sed -n 's/^sha256=//p')"
           echo "$sha  $RUNNER_TEMP/cz/cestina-data.tar.gz" | sha256sum -c -
           echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "cz=$cz" >> "$GITHUB_OUTPUT"; echo "ver=$ver" >> "$GITHUB_OUTPUT"
           if gh release view "cestina-$tag-cz$ver" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
