@@ -29,7 +29,7 @@
 #include "update_ca.h"
 
 #define HOST     "github.com"
-#define REPO     "/lowbit/leonida-enhanced-edition/releases/"
+#define REPO     "/kamilwhoo778/leonida-enhanced-edition/releases/"
 #define REQUEST  "GET " REPO "latest HTTP/1.1\r\nHost: " HOST "\r\nUser-Agent: leonida-ee\r\nConnection: close\r\n\r\n"
 #define SETTING  "Update check"
 #ifndef ASK_MS                          /* the tests have shorter ones */

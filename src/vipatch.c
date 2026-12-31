@@ -276,16 +276,26 @@ static int own_site_write(pid_t pid, uint64_t a, const void *b, size_t n) {
 }
 /* one call fn(OWN, OWN_SZ, prot, flags, -1, 0) through the loader on the pad thread (fn = mmap, or the exec test);
    0 = the game ran it (*res = rax), else OWN_LATER / OWN_NEVER / OWN_HUNG */
+static uint32_t g_ol_size;   /* Čeština (cestina.h): 0 = the own block; else a block of this size, no MAP_FIXED, wherever the kernel puts it */
 static int own_load(pid_t pid, uint64_t base, uint64_t mm, uint32_t prot, uint64_t *res) {
-    uint8_t cave[sizeof OL_HEX / 2], cur[sizeof cave], site[7];
+    uint8_t cave[sizeof OL_HEX / 2], cur[sizeof cave], site[7], plain[sizeof cave];
     int n = hexb(OL_HEX, cave, sizeof cave);
+    memcpy(plain, cave, sizeof cave);
+    if (g_ol_size) {                                   /* mov esi, OWN_SZ -> the size; mov ecx, 0x5012 -> MAP_ANON | MAP_PRIVATE */
+        int sz = 0, fl = 0;
+        for (int i = 0; i + 5 <= n; i++) {
+            if (!sz && cave[i] == 0xbe && !memcmp(cave + i + 1, "\x00\x00\x04\x00", 4)) { memcpy(cave + i + 1, &g_ol_size, 4); sz = 1; }
+            else if (!fl && cave[i] == 0xb9 && !memcmp(cave + i + 1, "\x12\x50\x00\x00", 4)) { memcpy(cave + i + 1, "\x02\x10\x00\x00", 4); fl = 1; }
+        }
+        if (!sz || !fl) { lg("Own block: the loader's code is not as Čeština knows it"); return OWN_NEVER; }
+    }
     uint8_t jmp[7] = { 0xe9, 0, 0, 0, 0, 0x90, 0x90 }; int32_t rel = (int32_t)(OL_CAVE - (OL_SITE + 5)); memcpy(jmp + 1, &rel, 4);
     if (phys_rw(base + OL_SITE, site, 7, 0)) { lg("Own block: pad site %x not readable", OL_SITE); return OWN_LATER; }
     if (memcmp(site, OL_ORIG, 7) && memcmp(site, jmp, 7)) {   /* our jump: an earlier try could not put the site back */
         lg("Own block: pad site %x is not original (Gyro aim or another tool is there): the loader cannot go in", OL_SITE); return OWN_NEVER;
     }
     if (phys_rw(base + OL_CAVE, cur, (size_t)n, 0)) { lg("Own block: loader cave %x not readable", OL_CAVE); return OWN_LATER; }
-    for (int i = 0; i < n; i++) if (cur[i] && cur[i] != cave[i]) { lg("Own block: loader cave %x not free", OL_CAVE); g_ol_taken = 1; return OWN_NEVER; }
+    for (int i = 0; i < n; i++) if (cur[i] && cur[i] != cave[i] && cur[i] != plain[i]) { lg("Own block: loader cave %x not free", OL_CAVE); g_ol_taken = 1; return OWN_NEVER; }
     struct { uint64_t fn; uint32_t req, prot; uint64_t res; } st = { mm, 0, prot, 0 };
     uint32_t req = 1;
     if (own_gone(pid)) return OWN_LATER;
@@ -456,6 +466,7 @@ static const struct vtog TOG[] = {
 static int g_tog_last[16] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 static int cfg_index(const char *name) { for (int i = 0; i < (int)(sizeof GROUPS / sizeof GROUPS[0]); i++) if (!strcmp(GROUPS[i].name, name)) return i; return -1; }
 #include "live_code.h"
+#include "cestina.h"
 #if HAS_RADIO
 #include "names_site.h"
 #endif
@@ -1524,6 +1535,8 @@ static void own_tick(void) {
     }
     if (r < 0) { lg("Own block: not made after %d tries: mods in the block are off this game", OWN_TRIES); r = 0; }
     g_own_pending = 0; g_own_last_n = -1;
+    if (g_own) cz_own_ready();                          /* before the tab's lines: its names code jumps to Čeština's code */
+    if (g_own_gone) return;
     int ng = sizeof GROUPS / sizeof GROUPS[0], ok = 0, bad = 0, tab_on = 0;
     const char *tab_why = NULL;                         /* the LEONIDA tab was wanted and left out: why, for the note */
     for (int i = 0; i < ng; i++) {
@@ -1552,6 +1565,11 @@ static void own_tick(void) {
                 phys_rw(g_base + ST_COUNT, &g_store_count, 4, 0);   /* boxes already shown: no stale "shown" line */
             }
             continue;
+        }
+        if (g->l == g_names && st == S_ORIG && !g_cz_code_ok) {   /* its names code would jump to nothing */
+            lg("LEONIDA tabs skipped (Čeština's lookup code is not in the own block)");
+            tab_why = "its text code could not be written";
+            bad++; continue;
         }
         if (g->l == g_names && st == S_ORIG) {
             uint32_t at = 0; uint8_t byte = 0;
@@ -1641,6 +1659,7 @@ static void game_loop(pid_t pid, uint64_t base, const struct pgroup *fovg) {
     ca_reset();
     look_new_game();
     vrr_new_game();
+    cz_new_game();
     memset(g_guard_told, 0, sizeof g_guard_told);
     for (;;) {
         int64_t t0 = now_ms();
@@ -1680,6 +1699,8 @@ static void game_loop(pid_t pid, uint64_t base, const struct pgroup *fovg) {
         }
         fov_tick();
         if (g_own_gone) break;              /* it closed while a row was switched */
+        cz_tick();
+        if (g_own_gone) break;              /* it closed while the Czech table was written */
         if (g_stations_ready) rc_tick();
         world_check();
         if (!g_ca.drive) look_tick();       /* no CHECK over an open cash screen */
@@ -1706,6 +1727,7 @@ static void game_loop(pid_t pid, uint64_t base, const struct pgroup *fovg) {
             pad_at = now_ms() + 50;
             if (IS_HERE(gCA)) ca_tick();
             nc_pad();
+            cz_pad();
 #if HAS_RADIO
             if (!g_ca.drive) rowpic_tick();
             if (g_own_gone) { alive = 0; break; }                  /* it closed while a row's picture was made */

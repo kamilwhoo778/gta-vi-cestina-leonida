@@ -35,7 +35,7 @@ PLAYER := $(sort $(wildcard radio/player/*.[ch] radio/third_party/*)) radio/game
 # The build's number in the log: the first digits of the SHA-256 over everything it is built from here, the same in any checkout.
 # The image is in it too: another SDK is another build, also for the player.
 IMAGE := ../build/Dockerfile
-BUILD_ID := $(shell { ls *.[ch] *.py caves.map Makefile; find game asm gyro hz120 icon port radio radioinject undress baggie bagpic rowpics -type f \
+BUILD_ID := $(shell { ls *.[ch] *.py caves.map Makefile; find game asm gyro hz120 icon port radio radioinject undress baggie bagpic rowpics cestina -type f \
   -not -path '*/__pycache__/*'; echo $(IMAGE); find $(BEARSSL) -name '*.[ch]'; } | LC_ALL=C sort | xargs cat | sha256sum | cut -c1-12)
 
 TEST_ROUTE_route := 1
@@ -53,7 +53,7 @@ PLAYER_ID := $(shell cat $(PLAYER) $(IMAGE) | sha256sum | cut -c1-12)
 
 all: leonida-ee.elf
 
-leonida-ee.elf: obj/main.o obj/player.o obj/quiet.o obj/update_check.o obj/row_pics.o $(BEARSSL_O) $(GAMES:%=obj/%/core.o) obj/checked
+leonida-ee.elf: obj/main.o obj/player.o obj/quiet.o obj/update_check.o obj/row_pics.o obj/cestina_blob.o $(BEARSSL_O) $(GAMES:%=obj/%/core.o) obj/checked
 	$(CC) $(CFLAGS) -o $@ $(filter %.o,$^)
 
 obj/checked: $(SHARED_H) $(wildcard *.c *.py port/*.py caves.map game/*/* game/*/asm/* asm/* hz120/* gyro/* undress/* baggie/* bagpic/* radioinject/*) $(RADIO_PARTS) obj/vi_radio_elf.h
@@ -111,6 +111,14 @@ obj/row_pics_data.h: $(ROW_PICS) mk_row_pics_h.py port/tabrows.py
 
 obj/row_pics.o: row_pics.c row_pics.h obj/row_pics_data.h radio/third_party/stb_image.h
 	$(CC) $(CFLAGS) -Iobj -c -o $@ row_pics.c
+
+# Čeština: the Czech game texts, once for all versions (cestina.h)
+obj/cestina.bin: cestina/cestina.bin.gz cestina/mk_cestina.py
+	mkdir -p $(@D)
+	python3 cestina/mk_cestina.py --unpack $< $@
+
+obj/cestina_blob.o: cestina/blob.c obj/cestina.bin
+	$(CC) $(CFLAGS) -c -o $@ cestina/blob.c
 
 define game_rules
 obj/$(1)/core.o: vipatch.c $(SHARED_H) $(wildcard game/$(1)/*.h) obj/ri_icon.h obj/bagpic_rgba.h $(if $(filter $(1),$(RADIO_GAMES)),$(call radio_parts,$(1)))
