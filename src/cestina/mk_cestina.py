@@ -4,6 +4,9 @@
   python3 mk_cestina.py --from-elf GTA6-Cestina-PS5-experimentalni.elf cestina.bin.gz
       takes the texts out of DANOdre's PS5 payload (github.com/DANOdre/cestiny, release ps5-experimentalni-20261229,
       the Czech translation of the PC version, keyed by the game's 32-bit label hashes) and writes the pack, gzipped
+  python3 mk_cestina.py --from-data cestina-data.tar.gz cestina.bin.gz new.bin.gz
+      DANOdre's newest texts (the cestina-data.tar.gz of their Grand Theft Auto VI release) over those of the pack:
+      what cestina-sync does when they publish a new version
   python3 mk_cestina.py --unpack cestina.bin.gz obj/cestina.bin
       what make does: the pack as the payload embeds it
 
@@ -40,6 +43,52 @@ def texts_from_elf(path):
     return out
 
 
+def joaat(t):
+    h = 0
+    for c in t.lower().encode("utf-8"):
+        h = (h + c) & 0xFFFFFFFF
+        h = (h + (h << 10)) & 0xFFFFFFFF
+        h ^= h >> 6
+    h = (h + (h << 3)) & 0xFFFFFFFF
+    h ^= h >> 11
+    return (h + (h << 15)) & 0xFFFFFFFF
+
+
+def label(k):
+    if len(k) == 10 and k.startswith("0x"):
+        try:
+            return int(k, 16)
+        except ValueError:
+            pass
+    return joaat(k)
+
+
+def unpack(p):
+    check(p)
+    n = struct.unpack_from("<I", p, 4)[0]
+    hs = struct.unpack_from(f"<{n}I", p, 16)
+    offs = struct.unpack_from(f"<{n}I", p, 16 + 4 * n)
+    text = p[16 + 8 * n:]
+    return {h: text[o:text.index(b"\0", o)] for h, o in zip(hs, offs)}
+
+
+def texts_from_data(tar_path, base):
+    """DANOdre's cestina-data.tar.gz (the PC translation, *.zldbmt.json {label: text}) over the texts of base."""
+    import json
+    import tarfile
+    out, n = dict(base), 0
+    with tarfile.open(tar_path) as t:
+        for m in sorted(t.getmembers(), key=lambda m: m.name):
+            if not m.isfile() or not m.name.endswith(".zldbmt.json") or "/lang/american" not in m.name:
+                continue
+            for k, v in json.load(t.extractfile(m)).items():
+                if isinstance(v, str) and "\0" not in v:
+                    out[label(k)] = v.encode("utf-8"); n += 1
+    if n < len(base) * 0.9:
+        sys.exit(f"{tar_path}: only {n} texts, the pack has {len(base)}: not the data we know")
+    return out
+
+
 def pack(texts):
     hs = sorted(texts)
     where, blob = {}, bytearray()
@@ -67,6 +116,15 @@ def main(a):
         with gzip.GzipFile(a[2], "wb", 9, mtime=0) as f:
             f.write(p)
         print(f"{a[2]}: {n} texts, {nb} bytes of text")
+    elif len(a) == 4 and a[0] == "--from-data":
+        base = unpack(gzip.open(a[2]).read())
+        texts = texts_from_data(a[1], base)
+        p = pack(texts)
+        n, nb = check(p)
+        changed = sum(1 for h, s in texts.items() if base.get(h) != s)
+        with gzip.GzipFile(a[3], "wb", 9, mtime=0) as f:
+            f.write(p)
+        print(f"{a[3]}: {n} texts ({n - len(base)} new labels, {changed} new or changed texts), {nb} bytes of text")
     elif len(a) == 3 and a[0] == "--unpack":
         p = gzip.open(a[1]).read()
         n, nb = check(p)
