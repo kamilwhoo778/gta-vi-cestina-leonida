@@ -1,0 +1,81 @@
+# Čeština follows Leonida by itself: every 3 hours, when lowbit/leonida-enhanced-edition has a release this fork has not
+# built yet, put Čeština into that release's source (src/cestina/apply.py), build it and release it here as
+# cestina-<tag>. When Leonida changed a place Čeština needs, apply.py stops and nothing is released.
+name: cestina-sync
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Leonida tag to build (empty = its latest release)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM: lowbit/leonida-enhanced-edition
+    steps:
+      - name: Which Leonida
+        id: tag
+        run: |
+          tag="${{ github.event.inputs.tag }}"
+          [ -n "$tag" ] || tag="$(gh api "repos/$UPSTREAM/releases/latest" -q .tag_name)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "cestina-$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "cestina-$tag is out already"; echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Czech parts (cestina branch)
+        if: steps.tag.outputs.skip != '1'
+        uses: actions/checkout@v4
+        with:
+          ref: cestina
+          path: cz
+
+      - name: Leonida source at the tag
+        if: steps.tag.outputs.skip != '1'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.UPSTREAM }}
+          ref: ${{ steps.tag.outputs.tag }}
+          path: up
+
+      - name: Put Čeština in
+        if: steps.tag.outputs.skip != '1'
+        working-directory: up
+        run: |
+          cp -r ../cz/src/cestina src/
+          cp ../cz/src/cestina.h src/
+          python3 -B src/cestina/apply.py
+          python3 -B src/check_caves.py
+
+      - name: Build
+        if: steps.tag.outputs.skip != '1'
+        working-directory: up
+        run: bash build/build.sh
+
+      - name: Release
+        if: steps.tag.outputs.skip != '1'
+        working-directory: up/src
+        run: |
+          tag="${{ steps.tag.outputs.tag }}"
+          cp leonida-ee.elf leonida-ee-cestina.elf
+          sha256sum leonida-ee-cestina.elf > leonida-ee-cestina.elf.sha256
+          h="$(cut -d' ' -f1 leonida-ee-cestina.elf.sha256)"
+          cat > notes.md <<EOF
+          Leonida Enhanced Edition $tag + čeština ([DANOdre/cestiny](https://github.com/DANOdre/cestiny)), postaveno automaticky z [$UPSTREAM $tag](https://github.com/$UPSTREAM/releases/tag/$tag).
+
+          Celá hra česky, nastavení Leonidy anglicky. **R3 + D-pad dolů**: čeština vyp/zap (uloží se do /data/leonida-ee/cestina.txt, 0 = vypnuto).
+          Pošlete tento soubor místo leonida-ee.elf. Neposílejte zároveň jiný český nebo ukrajinský payload. Potřebuje zapnuté Unlock Hidden Settings (výchozí).
+
+          SHA-256: \`$h\`
+          EOF
+          gh release create "cestina-$tag" leonida-ee-cestina.elf leonida-ee-cestina.elf.sha256 -R "$GITHUB_REPOSITORY" \
+            --target cestina --title "Leonida EE $tag + čeština" --notes-file notes.md
