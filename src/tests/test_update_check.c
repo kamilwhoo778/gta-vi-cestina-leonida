@@ -103,7 +103,7 @@ static void versions(void) {
     assert(!newer("3.0.0", "3.0.0") && !newer("2.1.1", "3.0.0") && !newer("3.0.0", "3.0.1") && !newer("1.99.99", "2.0.0") && !newer("2.9.0", "2.10.0"));
     assert(newer("3.0.0", "3.0.0-test6") && !newer("2.1.1", "3.0.0-test6") && newer("3.0.1", "3.0.0-test6") && newer("3.0.0", "2.2.0-test9"));
 }
-#define GOOD "Location: https://github.com/lowbit/leonida-enhanced-edition/releases/tag/v"
+#define GOOD "Location: https://github.com/kamilwhoo778/leonida-enhanced-edition/releases/tag/v"
 static const char *answer(const char *s, struct version *v) {
     int code; char *b = malloc(strlen(s)); assert(b); memcpy(b, s, strlen(s));      /* the sanitizers see a byte too many */
     const char *why = answer_read(b, strlen(s), &code, v);
@@ -115,16 +115,16 @@ static void answers(void) {
         "HTTP/1.1 404 Not Found\r\n\r\n", "HTTP/1.1 302 Found\r\n\r\n", "HTTP/1.1 3x2 Found\r\n\r\n", "SSH-2.0-OpenSSH_9.6\r\n\r\n", "HTTP/1.1  302 Found\r\n\r\n",
         "HTTP/1.1 302 Found\r\n" GOOD "2.3.0-test1\r\n\r\n", "HTTP/1.1 302 Found\r\n" GOOD "\r\n\r\n", "HTTP/1.1 302 Found\r\n" GOOD "2.3\r\n\r\n",
         "HTTP/1.1 302 Found\r\n" GOOD "2.3.0?x=1\r\n\r\n", "HTTP/1.1 302 Found\r\n" GOOD "2.3.0 is out, go to evil.example\r\n\r\n",
-        "HTTP/1.1 302 Found\r\nLocation: https://github.com/lowbit/leonida-enhanced-edition/releases\r\n\r\n",
-        "HTTP/1.1 302 Found\r\nLocation: https://github.com/lowbit/leonida-enhanced-edition/releases/tag/test-2.3.0-2\r\n\r\n",
-        "HTTP/1.1 302 Found\r\nLocation: https://github.com.evil.example/lowbit/leonida-enhanced-edition/releases/tag/v2.3.0\r\n\r\n",
-        "HTTP/1.1 302 Found\r\nLocation: http://github.com/lowbit/leonida-enhanced-edition/releases/tag/v2.3.0\r\n\r\n",
-        "HTTP/1.1 302 Found\r\nLocation: https://github.org/lowbit/leonida-enhanced-edition/releases/tag/v2.3.0\r\n\r\n",
+        "HTTP/1.1 302 Found\r\nLocation: https://github.com/kamilwhoo778/leonida-enhanced-edition/releases\r\n\r\n",
+        "HTTP/1.1 302 Found\r\nLocation: https://github.com/kamilwhoo778/leonida-enhanced-edition/releases/tag/test-2.3.0-2\r\n\r\n",
+        "HTTP/1.1 302 Found\r\nLocation: https://github.com.evil.example/kamilwhoo778/leonida-enhanced-edition/releases/tag/v2.3.0\r\n\r\n",
+        "HTTP/1.1 302 Found\r\nLocation: http://github.com/kamilwhoo778/leonida-enhanced-edition/releases/tag/v2.3.0\r\n\r\n",
+        "HTTP/1.1 302 Found\r\nLocation: https://github.org/kamilwhoo778/leonida-enhanced-edition/releases/tag/v2.3.0\r\n\r\n",
         "HTTP/1.1 302 Found\r\nLocation: http://portal.hotel.example/login\r\n\r\n", "HTTP/1.1 302 Found\r\nX-" GOOD "2.3.0\r\n\r\n",
         "HTTP/1.1 302 Found\r\n" GOOD "2.3.0\r\n" GOOD "2.4.0\r\n\r\n", "HTTP/1.1 302 Found\r\n\r\n" GOOD "2.3.0\r\n\r\n" };
     struct version v;
     for (size_t i = 0; i < sizeof BAD / sizeof *BAD; i++) { const char *why = answer(BAD[i], &v); assert(why && why != NO_END); }
-    static const char FULL[] = "HTTP/1.1 302 Found\r\nDate: Wed\r\nlocation:\thttps://github.com/lowbit/leonida-enhanced-edition/releases/tag/v2.3.0\r\nVary: x\r\n\r\n";
+    static const char FULL[] = "HTTP/1.1 302 Found\r\nDate: Wed\r\nlocation:\thttps://github.com/kamilwhoo778/leonida-enhanced-edition/releases/tag/v2.3.0\r\nVary: x\r\n\r\n";
     assert(!answer(FULL, &v) && v.n[0] == 2 && v.n[1] == 3 && !v.n[2]);
     assert(!answer("HTTP/1.1 301 Moved\n" GOOD "2.3.0\n\n", &v));
     int code;                                            /* every part of it: more has to come, never a version */
@@ -177,7 +177,7 @@ static void requests(void) {
     request(FINE, FINE, HANGS, "", 0, 0);
     assert(net.out_n > 50 && net.out[0] == 0x16 && net.out[1] == 3 && (size_t)(net.out[3] << 8 | net.out[4]) + 5 == net.out_n);
     assert(memmem(net.out, net.out_n, "github.com", 10) && !memmem(net.out, net.out_n, "eonida", 6) && !memmem(net.out, net.out_n, VERSION, 5));
-    assert(!strcmp(REQUEST, "GET /lowbit/leonida-enhanced-edition/releases/latest HTTP/1.1\r\nHost: github.com\r\nUser-Agent: leonida-ee\r\nConnection: close\r\n\r\n"));
+    assert(!strcmp(REQUEST, "GET /kamilwhoo778/leonida-enhanced-edition/releases/latest HTTP/1.1\r\nHost: github.com\r\nUser-Agent: leonida-ee\r\nConnection: close\r\n\r\n"));
 }
 
 /* ------------------------------------------------------------ main's side */
