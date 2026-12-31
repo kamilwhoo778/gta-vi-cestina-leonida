@@ -1,6 +1,7 @@
-# Čeština follows Leonida by itself: every 3 hours, when lowbit/leonida-enhanced-edition has a release this fork has not
-# built yet, put Čeština into that release's source (src/cestina/apply.py), build it and release it here as
-# cestina-<tag>. When Leonida changed a place Čeština needs, apply.py stops and nothing is released.
+# Čeština follows Leonida and the Czech texts by itself: every 3 hours, when lowbit/leonida-enhanced-edition has a new
+# release or DANOdre/cestiny a new version of the GTA VI translation, put DANOdre's newest texts (cestina-data.tar.gz,
+# SHA-256 checked) into Leonida's source (src/cestina/apply.py), build it and release it here as cestina-<tag>-cz<version>.
+# When Leonida changed a place Čeština needs, apply.py stops and nothing is released.
 name: cestina-sync
 
 on:
@@ -27,9 +28,14 @@ jobs:
         run: |
           tag="${{ github.event.inputs.tag }}"
           [ -n "$tag" ] || tag="$(gh api "repos/$UPSTREAM/releases/latest" -q .tag_name)"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if gh release view "cestina-$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "cestina-$tag is out already"; echo "skip=1" >> "$GITHUB_OUTPUT"
+          cz="$(gh api "repos/DANOdre/cestiny/releases?per_page=100" -q '[.[] | select(.tag_name | startswith("grand-theft-auto-vi-"))][0].tag_name')"
+          gh release download "$cz" -R DANOdre/cestiny -p cestina-data.tar.gz -p cestina-data.txt -D "$RUNNER_TEMP/cz"
+          ver="$(sed -n 's/^verze=//p' "$RUNNER_TEMP/cz/cestina-data.txt")"
+          sha="$(sed -n 's/^sha256=//p' "$RUNNER_TEMP/cz/cestina-data.txt")"
+          echo "$sha  $RUNNER_TEMP/cz/cestina-data.tar.gz" | sha256sum -c -
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "cz=$cz" >> "$GITHUB_OUTPUT"; echo "ver=$ver" >> "$GITHUB_OUTPUT"
+          if gh release view "cestina-$tag-cz$ver" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "cestina-$tag-cz$ver is out already"; echo "skip=1" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Czech parts (cestina branch)
@@ -53,6 +59,8 @@ jobs:
         run: |
           cp -r ../cz/src/cestina src/
           cp ../cz/src/cestina.h src/
+          python3 -B src/cestina/mk_cestina.py --from-data "$RUNNER_TEMP/cz/cestina-data.tar.gz" src/cestina/cestina.bin.gz src/cestina/new.bin.gz
+          mv src/cestina/new.bin.gz src/cestina/cestina.bin.gz
           python3 -B src/cestina/apply.py
           python3 -B src/check_caves.py
 
@@ -65,17 +73,17 @@ jobs:
         if: steps.tag.outputs.skip != '1'
         working-directory: up/src
         run: |
-          tag="${{ steps.tag.outputs.tag }}"
+          tag="${{ steps.tag.outputs.tag }}"; ver="${{ steps.tag.outputs.ver }}"; cz="${{ steps.tag.outputs.cz }}"
           cp leonida-ee.elf leonida-ee-cestina.elf
           sha256sum leonida-ee-cestina.elf > leonida-ee-cestina.elf.sha256
           h="$(cut -d' ' -f1 leonida-ee-cestina.elf.sha256)"
           cat > notes.md <<EOF
-          Leonida Enhanced Edition $tag + čeština ([DANOdre/cestiny](https://github.com/DANOdre/cestiny)), postaveno automaticky z [$UPSTREAM $tag](https://github.com/$UPSTREAM/releases/tag/$tag).
+          Leonida Enhanced Edition $tag + čeština $ver ([DANOdre/cestiny $cz](https://github.com/DANOdre/cestiny/releases/tag/$cz)), postaveno automaticky z [$UPSTREAM $tag](https://github.com/$UPSTREAM/releases/tag/$tag).
 
           Celá hra česky, nastavení Leonidy anglicky. **R3 + D-pad dolů**: čeština vyp/zap (uloží se do /data/leonida-ee/cestina.txt, 0 = vypnuto).
           Pošlete tento soubor místo leonida-ee.elf. Neposílejte zároveň jiný český nebo ukrajinský payload. Potřebuje zapnuté Unlock Hidden Settings (výchozí).
 
           SHA-256: \`$h\`
           EOF
-          gh release create "cestina-$tag" leonida-ee-cestina.elf leonida-ee-cestina.elf.sha256 -R "$GITHUB_REPOSITORY" \
-            --target cestina --title "Leonida EE $tag + čeština" --notes-file notes.md
+          gh release create "cestina-$tag-cz$ver" leonida-ee-cestina.elf leonida-ee-cestina.elf.sha256 -R "$GITHUB_REPOSITORY" \
+            --target cestina --title "Leonida EE $tag + čeština $ver" --notes-file notes.md
